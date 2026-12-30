@@ -28,10 +28,15 @@ done
 printf '[127.0.0.1]:%s %s\n' "$port" "$(docker exec "$box" cat /etc/ssh/ssh_host_ed25519_key.pub)" > "$work/known_hosts"
 opts=(-F /dev/null -o "Port=$port" -o BatchMode=yes -o StrictHostKeyChecking=yes
       -o "UserKnownHostsFile=$work/known_hosts" -o IdentitiesOnly=yes -i "$work/key")
-scp "${opts[@]}" "$FLEET_HOME/bundles/fleet-worker.sh" vmadmin@127.0.0.1:
+scp "${opts[@]}" "$FLEET_HOME/bundles/fleet.sh" vmadmin@127.0.0.1:
+ssh "${opts[@]}" vmadmin@127.0.0.1 'set -e
+    bash fleet.sh local-01 --profile worker --scope lab --non-interactive --plan
+    test ! -e .local/bin/fleet
+    test ! -e .local/share/fleet/local/machine.yml
+    if id worker 2>/dev/null; then exit 1; fi'
 # Exercise curl | bash over SSH without giving the container GitHub credentials.
 printf 'lab\nlocal-01\nshell\n\nn\ny\n' | ssh -tt "${opts[@]}" vmadmin@127.0.0.1 \
-    'set -o pipefail; curl -fsS "file://$HOME/fleet-worker.sh" | bash'
+    'set -o pipefail; curl -fsS "file://$HOME/fleet.sh" | bash -s -- --profile worker'
 ssh "${opts[@]}" vmadmin@127.0.0.1 'set -e
     test -f .local/share/fleet/local/machine.yml
     test -x .local/bin/fleet
@@ -43,11 +48,13 @@ ssh "${opts[@]}" vmadmin@127.0.0.1 'set -e
 docker exec "$box" cat /home/worker/.tmux.conf | cmp - roles/tmux/files/tmux.conf
 docker exec "$box" grep -q "$revision" /home/worker/.fleet-preferences.json
 # No installer, project checkout, SSH connection, TTY or controller inventory.
-docker exec "$box" rm /home/vmadmin/fleet-worker.sh
+docker exec "$box" rm /home/vmadmin/fleet.sh
 local_fleet() {
     docker exec -u vmadmin -w / "$box" /home/vmadmin/.local/bin/fleet "$@"
 }
 local_fleet --version | grep -q "$revision"
+local_fleet profiles | grep -q '^workstation '
+local_fleet profile | grep -q '^profile: worker$'
 local_fleet apply | tee "$work/repeat"
 grep -Eq 'local-01 +:.*changed=0 +unreachable=0 +failed=0' "$work/repeat"
 local_fleet install gh

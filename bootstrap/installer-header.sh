@@ -35,21 +35,18 @@ __FLEET_ARCHIVE__
         [[ $# == 1 ]] || { echo "Use --install-only by itself" >&2; exit 2; }
         /bin/bash bootstrap/runtime.sh persist
     else
-        action=local
-        if [[ -f playbooks/group_vars/controllers.yml ]]; then
-            action=init
-            if [[ $# -gt 0 && $1 != -* ]]; then
-                host=$1
-                shift
-                set -- --name "$host" "$@"
-            fi
+        # A positional name in the installer always refers to this machine.
+        if [[ $# -gt 0 && $1 != -* ]]; then
+            host=$1
+            shift
+            set -- --name "$host" "$@"
         fi
         for arg in "$@"; do
             if [[ "$arg" == --plan ]]; then
-                /bin/bash fleet "$action" "$@"
+                /bin/bash bootstrap/runtime.sh init "$@"
                 exit 0
             fi
         done
-        /bin/bash bootstrap/runtime.sh persist "$action" "$@"
+        /bin/bash bootstrap/runtime.sh persist init "$@"
     fi
 )

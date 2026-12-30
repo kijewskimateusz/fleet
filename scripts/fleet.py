@@ -36,7 +36,6 @@ PROFILES = ("controller", "workstation", "worker")
 LOCAL_PROFILES = (*PROFILES, "minimal")
 ACTIONS = ("plan", "apply", "doctor", "update", "sync", "status")
 INSTALLED = (ROOT / ".installed").is_file()
-WORKER_ONLY = not (ROOT / "playbooks/group_vars/controllers.yml").is_file()
 LOCAL_STATE = "machine.yml"
 
 
@@ -258,8 +257,6 @@ def registry():
 def repository():
     if not INSTALLED:
         return ROOT
-    if WORKER_ONLY:
-        return None
     path = read(HOME / "local/repo.yml", {}).get("path")
     if path is None:
         return None
@@ -285,12 +282,10 @@ def link_repository(root):
 def repo_command(args):
     if not args.path and not args.detach:
         root = repository()
-        require(root, "No editable checkout. Use fleet repo PATH with the full CLI.")
+        require(root, "No editable checkout. Use fleet repo PATH to link one.")
         print(root)
         return
-    require(
-        INSTALLED and not WORKER_ONLY, "Use the installed full CLI to link a checkout"
-    )
+    require(INSTALLED, "Use the installed CLI to link a checkout")
     if args.detach:
         private(HOME / "local/repo.yml").unlink(missing_ok=True)
         print("Using the installed catalog (read-only)")
@@ -425,11 +420,6 @@ def default_hostname():
     return host[:63].rstrip("-")
 
 
-def local_worker(args):
-    """Compatibility entry point for the worker wizard and portable installer."""
-    return local_action(args, installed_revision())
-
-
 def local_action(args, revision):
     saved = machine_state()
     action = getattr(args, "action", "local")
@@ -460,26 +450,20 @@ def local_action(args, revision):
 
     scope = field(args.scope, "scope", "personal")
     host = field(args.host, "host", default_hostname())
+    system = platform.system()
+    profiles = LOCAL_PROFILES if system == "Darwin" else ("worker", "minimal")
     profile = getattr(args, "profile", None) or saved.get("profile")
-    profiles = ("worker",) if WORKER_ONLY else LOCAL_PROFILES
     if not profile:
-        profile = (
-            "workstation"
-            if action == "init" and platform.system() == "Darwin" and not WORKER_ONLY
-            else "worker"
-        )
-    if interactive and not WORKER_ONLY and action == "init" and not args.profile:
+        profile = "workstation" if action == "init" and system == "Darwin" else "worker"
+    if interactive and action == "init" and not args.profile:
         profile = (
             input(f"Profile [{'/'.join(profiles)}] ({profile}): ").strip() or profile
         )
-    require(profile in profiles, f"Available profiles: {', '.join(profiles)}")
+    require(
+        profile in profiles, f"Available profiles on {system}: {', '.join(profiles)}"
+    )
     worker = profile == "worker"
     require(action != "adopt" or not worker, "Adopt preferences as the current account")
-    system = platform.system()
-    require(
-        system == "Darwin" or profile in ("worker", "minimal"),
-        "This profile requires macOS",
-    )
     require(
         worker or not (getattr(args, "tailscale", False) or saved.get("node_id")),
         "Tailscale enrollment belongs to the worker profile",
@@ -644,9 +628,8 @@ def local_action(args, revision):
             )
 
 
-def installer(revision=None, *, full=False):
-    """Package only explicitly declared code, profiles and role files."""
-    require(not full or not WORKER_ONLY, "Install the full Fleet distribution first")
+def installer(revision=None, *, full=None):
+    """Package every profile. Older CLIs pass full=False or True during upgrade."""
     files = [
         "fleet",
         "ansible.cfg",
@@ -656,7 +639,7 @@ def installer(revision=None, *, full=False):
         "scripts/arguments.py",
         "scripts/catalog.py",
         "scripts/published.py",
-        "bootstrap/worker-header.sh",
+        "bootstrap/installer-header.sh",
         "bootstrap/runtime.sh",
         "bootstrap/linux.sh",
         "bootstrap/macos.sh",
@@ -673,48 +656,30 @@ def installer(revision=None, *, full=False):
         "playbooks/tasks/preferences.yml",
         "playbooks/library/fleet_preferences.py",
         "playbooks/group_vars/all.yml",
-        "playbooks/group_vars/workers.yml",
+        *(f"playbooks/group_vars/{p}s.yml" for p in LOCAL_PROFILES),
     ]
     if revision and (ROOT / "FLEET_SOURCE").is_file():
         files.append("FLEET_SOURCE")
-    if full:
-        files.extend(
-            f"playbooks/group_vars/{p}s.yml" for p in LOCAL_PROFILES if p != "worker"
-        )
     for role in ("common", "network_check", "tool"):
         files.append(f"roles/{role}/tasks/main.yml")
     source = registry()
-    included = {
-        role: spec
-        for role, spec in source["NATIVE"].items()
-        if full or spec.get("worker")
-    }
-    for role, spec in included.items():
+    for role, spec in source["NATIVE"].items():
         files.append(f"roles/{role}/module.yml")
         if spec.get("tasks"):
             files.append(f"roles/{role}/tasks/main.yml")
         sources = list(spec.get("preferences", {}).values())
-        if full and "desktop_preferences" in spec:
+        if "desktop_preferences" in spec:
             files.append(f"roles/{role}/desktop.yml")
             sources.extend(spec["desktop_preferences"].values())
         for src in dict.fromkeys(sources):
             files.append(f"roles/{role}/files/{src}")
     data = io.BytesIO()
-    header = ROOT / "bootstrap/worker-header.sh"
+    header = ROOT / "bootstrap/installer-header.sh"
     require(header.resolve() == header, "Unexpected installer link")
     with tarfile.open(fileobj=data, mode="w") as tar:
         book = working_catalog() if revision is None else None
         if book is None:
             book = source["SHARED"]
-        if not full:
-            book = {
-                "apps": {},
-                "bundles": {
-                    k: v
-                    for k, v in book["bundles"].items()
-                    if all(x in included for x in v)
-                },
-            }
         if book["apps"] or book["bundles"]:
             raw = yaml.safe_dump(book, sort_keys=False, explicit_start=True).encode()
             info = tarfile.TarInfo("catalog.yml")
@@ -734,11 +699,7 @@ def installer(revision=None, *, full=False):
             info.size = src.stat().st_size
             with src.open("rb") as stream:
                 tar.addfile(info, stream)
-    dest = private(
-        HOME
-        / ("bundles" if revision else "previews")
-        / ("fleet.sh" if full else "fleet-worker.sh")
-    )
+    dest = private(HOME / ("bundles" if revision else "previews") / "fleet.sh")
     dest.parent.mkdir(parents=True, exist_ok=True)
     template = header.read_bytes()
     marker = b"\n__FLEET_PAYLOAD__\n"
@@ -836,7 +797,8 @@ def targets(args, scope):
 def dispatch(args, jobs, revision):
     """Run the entire batch with the same code, roles, files and revision."""
     if args.action == "installer":
-        return installer(revision, full=args.full)
+        # Older CLIs dispatch installer builds through the fetched release.
+        return installer(revision)
     if args.action == "bundle":
         return bundle(*jobs[0], revision=revision)
     failure = None
@@ -916,9 +878,10 @@ def published():
         yield release, revision
 
 
-def install_cli(args):
-    if args.action == "self-install" and args.local:
-        artifact = installer(full=True)
+def build_or_install_cli(args):
+    if getattr(args, "local", False):
+        print("Local preview (working tree)", flush=True)
+        artifact = installer()
     else:
         with published() as (release, revision):
             if args.action == "upgrade" and installed_revision() == revision:
@@ -928,7 +891,10 @@ def install_cli(args):
                 "local_action" in release,
                 "The published version cannot install a persistent CLI",
             )
-            artifact = release["installer"](revision, full=not WORKER_ONLY)
+            # Request all profiles even when origin/master predates the unified CLI.
+            artifact = release["installer"](revision, full=True)
+    if args.action == "installer":
+        return artifact
     subprocess.run(["/bin/bash", str(artifact), "--install-only"], check=True)
     if args.action == "self-install" and not INSTALLED and (ROOT / ".git").exists():
         link_repository(ROOT)
@@ -968,12 +934,6 @@ def manage_machine(args):
                 "local_action" in release,
                 "origin/master does not support local profiles yet",
             )
-            if WORKER_ONLY:
-                require(
-                    machine_state().get("profile", "worker") == "worker"
-                    and getattr(args, "profile", None) in (None, "worker"),
-                    "Worker edition only",
-                )
             return release["local_action"](args, sha)
     else:
         args.working_catalog = working_catalog()
@@ -1012,15 +972,15 @@ def run(args):
         return repo_command(args)
     if args.action in ("apps", "bundles"):
         return catalog.manage(args, repository(), HOME, registry())
-    if args.action in ("upgrade", "self-install"):
-        return install_cli(args)
+    if args.action in ("installer", "upgrade", "self-install"):
+        return build_or_install_cli(args)
     if args.action == "source":
         require(INSTALLED, "Run fleet source from the installed CLI")
         write(HOME / "local/source.yml", {"origin": validate_origin(args.url)})
         print("Saved trusted Git source for origin/master")
         return
     if args.action == "profiles":
-        for key in (("worker",) if WORKER_ONLY else LOCAL_PROFILES):
+        for key in LOCAL_PROFILES:
             profile = yaml.safe_load(
                 (ROOT / "playbooks/group_vars" / f"{key}s.yml").read_text()
             )
@@ -1074,19 +1034,16 @@ def run(args):
         if args.action == "status" and not args.host and not args.group:
             args.all = True
 
-    if args.action == "installer":
-        jobs = []
+    if getattr(args, "all", False) and args.scope is None:
+        folders = private(HOME / "inventories").glob("*/hosts.yml")
+        scopes = sorted(name(p.parent.name, scope=True) for p in folders)
+        require(scopes, "No inventories to synchronize")
     else:
-        if getattr(args, "all", False) and args.scope is None:
-            folders = private(HOME / "inventories").glob("*/hosts.yml")
-            scopes = sorted(name(p.parent.name, scope=True) for p in folders)
-            require(scopes, "No inventories to synchronize")
-        else:
-            require(args.scope, "Specify --scope or --all")
-            scopes = [name(args.scope, scope=True)]
-        jobs = [targets(args, scope) for scope in scopes]
-        if args.action in ("init", "list", "pin"):
-            return
+        require(args.scope, "Specify --scope or --all")
+        scopes = [name(args.scope, scope=True)]
+    jobs = [targets(args, scope) for scope in scopes]
+    if args.action in ("init", "list", "pin"):
+        return
     if args.action == "plan" or getattr(args, "local", False):
         print("Local preview (working tree)", flush=True)
         return dispatch(args, jobs, None)

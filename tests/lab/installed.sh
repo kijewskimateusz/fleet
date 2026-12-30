@@ -14,7 +14,7 @@ export FLEET_HOME="$work/state" GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/n
 .venv/bin/python tests/fixture.py "$work"
 lab_git() { git -C "$work/src" "$@"; }
 old=$(lab_git rev-parse HEAD)
-"$work/src/fleet" installer --full
+"$work/src/fleet" installer
 docker build --quiet -t fleet-lab:installed --build-arg ADMIN=vmadmin tests/lab
 box=$(docker run --rm -d fleet-lab:installed)
 admin() { docker exec -u vmadmin -w / -e GIT_ALLOW_PROTOCOL=file "$box" "$@"; }
@@ -64,4 +64,4 @@ if cli sync >"$work/offline" 2>&1; then exit 1; fi
 grep -q 'No local fallback' "$work/offline"
 cli sync --installed | tee "$work/installed"
 grep -Eq 'changed=0 +unreachable=0 +failed=0' "$work/installed"
-echo 'PASS persistent full CLI'
+echo 'PASS persistent Fleet CLI'

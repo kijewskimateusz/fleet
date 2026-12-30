@@ -12,7 +12,14 @@ from unittest.mock import patch
 
 import yaml
 from ansible.errors import AnsibleFilterError
-from plugins.filter.selection import ORDER, MODULES, SHELL, platform_plan, selection
+from plugins.filter.selection import (
+    NATIVE,
+    ORDER,
+    MODULES,
+    SHELL,
+    platform_plan,
+    selection,
+)
 from playbooks.library.fleet_preferences import MANAGED
 from scripts import fleet
 from scripts.stow_migrate import detach, inspect, restore
@@ -305,9 +312,10 @@ class Wizard(TempHome):
         self.assertNotIn("ghostty", self.run_cli("tools", "--profile", "worker"))
         self.assertIn("ghostty", self.run_cli("tools", "--profile", "controller"))
 
-    def test_portable_installer_contains_only_worker_sources(self):
+    def test_portable_installer_includes_all_profiles_and_declared_modules(self):
         self.run_cli("installer", "--local")
-        artifact = self.home / "previews/fleet-worker.sh"
+        artifact = self.home / "previews/fleet.sh"
+        self.assertEqual(list(artifact.parent.iterdir()), [artifact])
         script = artifact.read_bytes()
         self.run_cli("installer", "--local")
         self.assertEqual(artifact.read_bytes(), script)
@@ -317,17 +325,17 @@ class Wizard(TempHome):
             fileobj=io.BytesIO(base64.b64decode(payload)), mode="r:gz"
         ) as archive:
             files = set(archive.getnames())
-            self.assertNotIn("roles/zsh/desktop.yml", files)
-            self.assertNotIn("roles/zsh/files/desktop.zsh", files)
-            self.assertNotIn("roles/gh/files/config.yml", files)
-            for name, spec in MODULES.items():
-                self.assertEqual(
-                    f"roles/{name}/module.yml" in files, bool(spec.get("worker"))
-                )
-                if not spec.get("worker"):
-                    self.assertFalse(
-                        any(path.startswith(f"roles/{name}/") for path in files)
-                    )
+            for profile in fleet.LOCAL_PROFILES:
+                self.assertIn(f"playbooks/group_vars/{profile}s.yml", files)
+            for name, spec in NATIVE.items():
+                self.assertIn(f"roles/{name}/module.yml", files)
+                if spec.get("tasks"):
+                    self.assertIn(f"roles/{name}/tasks/main.yml", files)
+                if "desktop_preferences" in spec:
+                    self.assertIn(f"roles/{name}/desktop.yml", files)
+                for key in ("preferences", "desktop_preferences"):
+                    for src in spec.get(key, {}).values():
+                        self.assertIn(f"roles/{name}/files/{src}", files)
             self.assertTrue(
                 {
                     "fleet",
@@ -356,9 +364,9 @@ class Wizard(TempHome):
                 self.assertNotIn("..", Path(entry.name).parts)
                 if entry.name == "catalog.yml":
                     book = yaml.safe_load(archive.extractfile(entry).read())
-                    self.assertFalse(book["apps"])
-                    for members in book["bundles"].values():
-                        self.assertTrue(all(MODULES[n].get("worker") for n in members))
+                    self.assertEqual(
+                        book, yaml.safe_load((ROOT / "catalog.yml").read_text())
+                    )
                 else:
                     self.assertEqual(
                         archive.extractfile(entry).read(),
@@ -367,7 +375,7 @@ class Wizard(TempHome):
 
     def test_installer_stream_needs_complete_payload_and_tty_for_prompts(self):
         self.run_cli("installer", "--local")
-        artifact = self.home / "previews/fleet-worker.sh"
+        artifact = self.home / "previews/fleet.sh"
         script = artifact.read_bytes()
 
         def pipe(content, *flags):
@@ -391,7 +399,7 @@ class Wizard(TempHome):
                 self.assertNotEqual(interrupted.returncode, 0)
                 self.assertEqual(interrupted.stdout, b"")
 
-    def test_local_plan_is_worker_only_and_independent_of_ssh_inventory(self):
+    def test_local_defaults_to_worker_and_is_independent_of_ssh_inventory(self):
         target = ["test-01", "--scope", "lab", "--non-interactive"]
         self.run_cli("init", *target, "--profile", "worker")
         folder = self.home / "inventories"
@@ -437,7 +445,7 @@ class Wizard(TempHome):
             patch.object(fleet, "local_node_id", return_value="other"),
         ):
             with self.assertRaisesRegex(ValueError, "node ID changed"):
-                fleet.local_worker(args)
+                fleet.local_action(args, revision=None)
             bootstrap.assert_not_called()
 
     def test_local_connection_rejected_in_remote_mode(self):

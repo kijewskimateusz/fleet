@@ -1,4 +1,4 @@
-"""One catalog for plans, execution, the CLI wizard and portable workers."""
+"""One catalog for plans, execution, the CLI wizard and the installer."""
 
 from pathlib import Path
 import re
@@ -43,7 +43,6 @@ def catalog(root):
             f"GUI module on worker: {name}",
         )
         # A desktop can replace a portable default and own additional files.
-        # The headless archive contains neither this manifest nor its files.
         desktop = path.with_name("desktop.yml")
         require("desktop_preferences" not in spec, "Use a separate desktop.yml")
         if desktop.exists():
@@ -246,7 +245,7 @@ def selection(
     )
     require(
         not worker or all(modules[n].get("worker") for n in selected.difference(BASE)),
-        "Desktop module on a headless worker",
+        "Desktop module on a worker",
     )
     require(not worker or selected.intersection(AGENTS), "Worker needs an agent")
     require(not worker or {"git", "t3code"} <= selected, "Workers need Git and T3 Code")
