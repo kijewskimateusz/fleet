@@ -1,0 +1,5 @@
+---
+worker: true
+apt: fzf
+brew: fzf
+command: fzf

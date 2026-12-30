@@ -1,0 +1,34 @@
+{
+  "groups": {
+    "group:lab-operators": ["operator@example.com"]
+  },
+  "hosts": {
+    "lab-controller": "100.101.102.103"
+  },
+  "tagOwners": {
+    "tag:lab": ["group:lab-operators"],
+    "tag:other": ["autogroup:admin"]
+  },
+  "grants": [
+    {
+      "src": ["lab-controller"],
+      "dst": ["tag:lab"],
+      "ip": ["tcp:22", "udp:60000-60009"]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "accept",
+      "src": ["group:lab-operators"],
+      "dst": ["tag:lab"],
+      "users": ["provision", "worker"]
+    }
+  ],
+  "tests": [
+    {"src": "100.101.102.103", "accept": ["tag:lab:22"], "deny": ["tag:other:22"]},
+    {"src": "tag:lab", "deny": ["tag:other:22", "lab-controller:22"]}
+  ],
+  "sshTests": [
+    {"src": "operator@example.com", "dst": ["tag:lab"], "accept": ["provision", "worker"], "deny": ["root"]}
+  ]
+}

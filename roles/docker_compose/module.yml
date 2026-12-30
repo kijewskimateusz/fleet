@@ -1,0 +1,5 @@
+---
+worker: true
+apt: docker-compose
+brew: docker-compose
+command: docker-compose

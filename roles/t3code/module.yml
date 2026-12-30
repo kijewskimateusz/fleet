@@ -1,0 +1,4 @@
+---
+worker: true
+tasks: true
+worker_directories: [projects]

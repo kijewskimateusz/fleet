@@ -1,0 +1,5 @@
+---
+- name: Check environment without installing software
+  ansible.builtin.import_playbook: site.yml
+  vars:
+    fleet_diagnose: true

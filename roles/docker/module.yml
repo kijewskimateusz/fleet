@@ -1,0 +1,5 @@
+---
+worker: true
+apt: docker.io
+brew: docker
+command: docker

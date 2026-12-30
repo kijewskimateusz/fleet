@@ -1,0 +1,4 @@
+---
+worker: true
+brew: stow
+command: stow

@@ -1,0 +1,15 @@
+---
+- name: Install devbox CLI
+  ansible.builtin.include_role:
+    name: tool
+  vars:
+    tool_name: devbox
+    tool_brew: devbox
+    tool_cask: false
+    tool_version: "0.23.3"
+    tool_archive: true
+    tool_binary: "devbox"
+    tool_url: "https://github.com/jetify-com/devbox/releases/download/0.23.3/devbox_0.23.3_linux_{{ fleet_arch }}.tar.gz"
+    tool_hashes:
+      amd64: abd8ce4f1553dbc53ba17846b3c95d85ef9c629e8ecc28959f5e6ded42a8db0f
+      arm64: c14dc65a06238b88888814d4d3045d0f5d23d1c66981a7bdf44ff1b488a5880e

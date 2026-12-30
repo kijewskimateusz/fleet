@@ -1,0 +1,3 @@
+---
+base_roles: [common, network_check, jq]
+fleet_mosh_ports: "60000:60009"

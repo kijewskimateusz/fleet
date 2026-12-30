@@ -1,0 +1,21 @@
+---
+- name: Inspect managed paths as their owner
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"
+  block:
+    - name: Identify links and unexpected files
+      ansible.builtin.stat:
+        path: "{{ fleet_home }}/{{ item }}"
+        follow: false
+        get_checksum: false
+      loop: "{{ [''] + fleet_install.directories + fleet_install.seeds + (fleet_install.preferences | list) }}"
+      register: fleet_paths
+    - name: Stop before writing through a link
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists or (not item.stat.islnk and item.stat.pw_name == fleet_owner)
+          - not item.stat.exists or (item.stat.isdir if item.item in [''] + fleet_install.directories else item.stat.isreg)
+        fail_msg: "Check ownership and links first: {{ item.item }}"
+      loop: "{{ fleet_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"

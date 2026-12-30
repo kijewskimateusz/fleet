@@ -1,0 +1,6 @@
+---
+worker: true
+apt: bat
+brew: bat
+command: bat
+linux_command: batcat

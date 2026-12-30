@@ -1,0 +1,9 @@
+---
+worker: true
+apt: zsh
+brew: zsh
+command: zsh
+tasks: true
+mac_seed_paths: [.hushlogin]
+preferences:
+  .zshrc: zshrc

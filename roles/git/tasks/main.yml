@@ -1,0 +1,13 @@
+---
+- name: Seed Git defaults without changing a user's identity
+  ansible.builtin.copy:
+    content: |
+      [init]
+          defaultBranch = main
+      [push]
+          autoSetupRemote = true
+    dest: "{{ fleet_home }}/.gitconfig"
+    mode: "0600"
+    force: false
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"

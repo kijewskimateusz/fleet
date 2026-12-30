@@ -1,0 +1,14 @@
+# Optional interactive tools. SSH login PATH is configured independently.
+autoload -Uz compinit
+compinit
+alias ll='ls -la'
+for tool in direnv zoxide starship; do
+  (( $+commands[$tool] )) || continue
+  if [[ $tool == direnv ]]; then
+    eval "$(direnv hook zsh)"
+  else
+    eval "$("$tool" init zsh)"
+  fi
+done
+unset tool
+if [[ -r "$HOME/.zshrc.local" ]]; then source "$HOME/.zshrc.local"; fi

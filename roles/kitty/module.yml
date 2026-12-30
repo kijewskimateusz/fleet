@@ -1,0 +1,6 @@
+---
+cask: kitty
+app: kitty.app
+preferences:
+  .config/kitty/kitty.conf: kitty.conf
+  .config/kitty/current-theme.conf: current-theme.conf

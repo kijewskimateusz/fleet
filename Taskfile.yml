@@ -1,0 +1,24 @@
+version: "3"
+
+tasks:
+  setup:
+    desc: Install the pinned controller tools in .venv
+    cmds:
+      - ./fleet setup
+  check:
+    desc: Run offline tests, syntax checks and lint
+    cmds:
+      - ./tests/check.sh
+  lab:
+    desc: Test both Linux targets in disposable containers
+    cmds:
+      - ./tests/lab/offline.sh
+      - ./tests/lab/local.sh
+      - ./tests/lab/installed.sh
+      - ./tests/lab/run.sh debian
+      - ./tests/lab/run.sh ubuntu
+  brew:dump:
+    desc: Save an ignored comparison snapshot without changing package definitions
+    cmds:
+      - mkdir -p .fleet
+      - brew bundle dump --file=.fleet/Brewfile.snapshot --force

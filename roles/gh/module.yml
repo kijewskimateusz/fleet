@@ -1,0 +1,5 @@
+---
+worker: true
+apt: gh
+brew: gh
+command: gh

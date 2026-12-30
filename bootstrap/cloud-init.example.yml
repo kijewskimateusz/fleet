@@ -1,0 +1,5 @@
+#cloud-config
+# Image provides provision with sudo, a trusted bundle in /opt/fleet-bootstrap
+# and a root-only key at /var/run/fleet/tailscale.key via its secret store.
+runcmd:
+  - [/bin/bash, /opt/fleet-bootstrap/linux.sh]

@@ -1,0 +1,5 @@
+---
+worker: true
+tasks: true
+command: codex
+agent: true

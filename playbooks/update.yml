@@ -1,0 +1,5 @@
+---
+- name: Upgrade selected managed packages serially
+  ansible.builtin.import_playbook: site.yml
+  vars:
+    fleet_upgrade: true

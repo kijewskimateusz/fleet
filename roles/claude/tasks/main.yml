@@ -1,0 +1,15 @@
+---
+- name: Install claude CLI
+  ansible.builtin.include_role:
+    name: tool
+  vars:
+    tool_name: claude
+    tool_brew: claude-code
+    tool_cask: true
+    tool_version: "2.1.358"
+    tool_archive: false
+    tool_binary: "claude"
+    tool_url: "https://downloads.claude.ai/claude-code-releases/2.1.358/linux-{{ 'x64' if fleet_arch == 'amd64' else 'arm64' }}/claude"
+    tool_hashes:
+      amd64: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
+      arm64: 8e28298e689f84b8fbe66f09ecf9acade601a50383a2bf4631bb33dd1c21c401

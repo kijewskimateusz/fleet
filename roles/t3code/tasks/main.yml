@@ -1,0 +1,14 @@
+---
+- name: Locate T3 desktop installation on the controller
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /Applications/T3 Code.app
+    - /Applications/T3 Code (Beta).app
+  register: t3code_apps
+  when: not fleet.worker
+- name: Require desktop app on the controller
+  ansible.builtin.assert:
+    that: t3code_apps.results | selectattr('stat.exists') | list | length > 0
+    fail_msg: Install the signed T3 Code desktop app on this Mac
+  when: not fleet.worker

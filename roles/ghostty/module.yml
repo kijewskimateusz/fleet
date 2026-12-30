@@ -1,0 +1,5 @@
+---
+cask: ghostty
+app: Ghostty.app
+preferences:
+  .config/ghostty/config: config

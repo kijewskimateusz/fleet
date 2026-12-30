@@ -1,0 +1,57 @@
+---
+- name: Install Mac formula
+  community.general.homebrew:
+    path: "{{ fleet_brew.stdout }}/bin"
+    name: "{{ tool_brew }}"
+    state: "{{ fleet_package_state }}"
+  when: fleet_mac and not tool_cask | default(false)
+- name: Install Mac CLI cask
+  community.general.homebrew_cask:
+    path: "{{ fleet_brew.stdout }}/bin"
+    name: "{{ tool_brew }}"
+    state: "{{ fleet_package_state }}"
+    upgrade_all: false
+  when: fleet_mac and tool_cask | default(false)
+- name: Install verified Linux release
+  when: fleet_linux
+  become: true
+  vars:
+    release_path: "/opt/fleet/{{ tool_name }}-{{ tool_version }}-{{ fleet_arch }}"
+    archive: "{{ release_path }}/release.tar.gz"
+    executable: "{{ release_path }}/{{ tool_binary }}"
+  block:
+    - name: Inspect existing executable
+      ansible.builtin.stat:
+        path: "/usr/local/bin/{{ tool_name }}"
+        follow: false
+      register: tool_current
+    - name: Never replace unrelated tools
+      ansible.builtin.assert:
+        that:
+          - not tool_current.stat.exists or (tool_current.stat.islnk and tool_current.stat.lnk_source.startswith('/opt/fleet/' + tool_name + '-'))
+    - name: Ensure release directory exists
+      ansible.builtin.file:
+        path: "{{ release_path }}"
+        state: directory
+        mode: "0755"
+    - name: Download pinned artifact
+      ansible.builtin.get_url:
+        url: "{{ tool_url }}"
+        dest: "{{ archive if tool_archive | default(true) else executable }}"
+        checksum: "sha256:{{ tool_hashes[fleet_arch] }}"
+        mode: "{{ '0644' if tool_archive | default(true) else '0755' }}"
+        timeout: 90
+      when: not ansible_check_mode
+    - name: Extract verified archive
+      ansible.builtin.unarchive:
+        src: "{{ archive }}"
+        dest: "{{ release_path }}"
+        remote_src: true
+        creates: "{{ executable }}"
+      when: tool_archive | default(true) and not ansible_check_mode
+    - name: Expose selected CLI on login PATH
+      ansible.builtin.file:
+        state: link
+        src: "{{ executable }}"
+        dest: "/usr/local/bin/{{ tool_name }}"
+      when: not ansible_check_mode

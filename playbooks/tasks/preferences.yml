@@ -1,0 +1,34 @@
+---
+- name: Collect only files declared by the selected modules
+  ansible.builtin.set_fact:
+    fleet_preferences_data: {}
+
+- name: Read exact module contents on the controller
+  ansible.builtin.set_fact:
+    fleet_preferences_data: >-
+      {{ fleet_preferences_data | combine({item.key:
+         lookup('ansible.builtin.file', playbook_dir + '/../' + item.value, rstrip=false)}) }}
+  no_log: true
+  loop: "{{ fleet_install.preferences | dict2items }}"
+
+- name: Inspect checksums and apply only safe changes
+  fleet_preferences:
+    home: "{{ fleet_home }}"
+    revision: "{{ fleet_revision | default(omit) }}"
+    partial: "{{ fleet.tool is not none }}"
+    files: "{{ fleet_preferences_data }}"
+    operation: >-
+      {{ 'status' if fleet_read_only | default(false) else
+         'adopt' if fleet_adopt | default(false) and fleet_local_machine | default(false) else
+         'sync' if fleet_preferences_only | default(false) else 'seed' }}
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"
+  register: fleet_result
+
+- name: Report revision and local differences
+  ansible.builtin.debug:
+    msg:
+      host: "{{ inventory_hostname }}"
+      last_applied: "{{ fleet_result.applied }}"
+      target: "{{ fleet_revision | default('local preview') }}"
+      files: "{{ fleet_result.states }}"

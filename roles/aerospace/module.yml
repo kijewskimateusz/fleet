@@ -1,0 +1,5 @@
+---
+cask: nikitabobko/tap/aerospace
+app: AeroSpace.app
+preferences:
+  .aerospace.toml: aerospace.toml

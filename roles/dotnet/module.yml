@@ -1,0 +1,4 @@
+---
+worker: true
+brew: dotnet
+command: dotnet

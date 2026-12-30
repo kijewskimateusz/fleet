@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+export FLEET_CALLER_DIR="$PWD"
+cd "$(dirname "$0")"
+export ANSIBLE_CONFIG="$PWD/ansible.cfg"
+if [[ (${1:-} == local || ${1:-} == self-install) && ! -x .venv/bin/ansible-playbook ]]; then
+    exec /bin/bash bootstrap/runtime.sh "$@"
+fi
+if [[ ${1:-} == setup ]]; then
+    command -v uv >/dev/null || { echo "Install uv first (brew install uv)" >&2; exit 1; }
+    uv venv --allow-existing --python 3.14 .venv
+    uv pip sync --python .venv/bin/python --require-hashes requirements-controller.lock
+    exec .venv/bin/ansible-galaxy collection list community.general
+fi
+[[ -x .venv/bin/ansible-playbook ]] || { echo "Run ./fleet setup first" >&2; exit 1; }
+export PATH="$PWD/.venv/bin:$PATH"
+exec .venv/bin/python scripts/fleet.py "$@"

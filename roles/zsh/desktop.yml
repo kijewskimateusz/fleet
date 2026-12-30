@@ -1,0 +1,20 @@
+---
+.zshrc: desktop.zsh
+.zsh_plugins.txt: plugins.txt
+zshrc/aliases.zsh: aliases.zsh
+zshrc/antidote.zsh: antidote.zsh
+zshrc/databricks.zsh: databricks.zsh
+zshrc/devbox.zsh: devbox.zsh
+zshrc/direnv.zsh: direnv.zsh
+zshrc/ghostty.zsh: ghostty.zsh
+zshrc/homebrew.zsh: homebrew.zsh
+zshrc/keybindings.zsh: keybindings.zsh
+zshrc/ngrok.zsh: ngrok.zsh
+zshrc/node.zsh: node.zsh
+zshrc/opencode.zsh: opencode.zsh
+zshrc/openjdk.zsh: openjdk.zsh
+zshrc/plugins.zsh: plugins.zsh
+zshrc/poetry.zsh: poetry.zsh
+zshrc/pyenv.zsh: pyenv.zsh
+zshrc/starship.zsh: starship.zsh
+zshrc/zoxide.zsh: zoxide.zsh

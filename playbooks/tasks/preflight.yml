@@ -1,0 +1,60 @@
+---
+- name: Require supported machines, users and real SSH for remote nodes
+  ansible.builtin.assert:
+    that:
+      - >-
+        (fleet_mac and ansible_facts.architecture == 'arm64') or
+        (fleet_linux and (fleet.worker or fleet.minimal) and ansible_facts.distribution in ['Debian', 'Ubuntu']
+        and ansible_facts.architecture in ['x86_64', 'aarch64'])
+      - ansible_facts.user_id != 'root' or (fleet_linux and fleet_local_machine | default(false))
+      - not fleet.worker or ansible_facts.user_id == 'provision' or (fleet_linux and fleet_local_machine | default(false))
+      - not fleet.worker or ansible_facts.user_id != 'worker'
+      - not fleet.workstation or fleet_local_machine | default(false) or ansible_facts.user_id == ansible_user
+      - not fleet.remote or ansible_host | default('') | length > 0
+      - fleet_mosh_ports == '60000:60009'
+- name: Resolve packages and configuration for this platform
+  ansible.builtin.set_fact:
+    fleet_install: "{{ fleet | fleet_platform_plan(ansible_facts.system) }}"
+- name: Check existing network identity before privileged work
+  ansible.builtin.include_role:
+    name: network_check
+  when: not fleet_local_machine | default(false) or fleet_enroll | default(false)
+- name: Verify administrative access without changing state
+  ansible.builtin.command: id -u
+  become: true
+  register: fleet_privilege
+  changed_when: false
+  check_mode: false
+  failed_when: fleet_privilege.stdout != '0'
+  when: fleet.worker
+- name: Check prerequisites on macOS
+  ansible.builtin.command: brew --prefix
+  register: fleet_brew
+  check_mode: false
+  changed_when: false
+  when: fleet_mac
+- name: Determine actual home as the account that will own the files
+  ansible.builtin.command:
+    argv: ["/bin/sh", "-c", 'printf "%s" "$HOME"']
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"
+  register: fleet_home_result
+  check_mode: false
+  changed_when: false
+- name: Save home and selected platform packages
+  ansible.builtin.set_fact:
+    fleet_home: "{{ fleet_home_result.stdout }}"
+    fleet_arch: "{{ 'arm64' if ansible_facts.architecture in ['aarch64', 'arm64'] else 'amd64' }}"
+- name: Check home and memberships before writing
+  ansible.builtin.command: "id -Gn {{ fleet_owner }}"
+  register: fleet_groups
+  changed_when: false
+  check_mode: false
+- name: Reject unexpected home or privileged worker account
+  ansible.builtin.assert:
+    that:
+      - fleet_home is match('^/(home|Users)/[^/]+$') or (fleet.minimal and fleet_home == '/root' and fleet_owner == 'root')
+      - not fleet.worker or fleet_home in ['/home/worker', '/Users/worker']
+      - not fleet.worker or not (fleet_groups.stdout.split() | intersect(['root','sudo','admin','wheel','docker']))
+- name: Inspect selected user paths
+  ansible.builtin.import_tasks: paths.yml

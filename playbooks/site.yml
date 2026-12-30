@@ -1,0 +1,38 @@
+---
+- name: Validate the complete selection before any write
+  ansible.builtin.import_playbook: plan.yml
+- name: Configure selected hosts
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: "{{ not fleet_preferences_only | default(false) }}"
+  serial: "{{ '100%' if fleet_preferences_only | default(false) else 1 }}"
+  environment:
+    PATH: "{{ fleet_path }}"
+  vars:
+    fleet_path: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    fleet_linux: "{{ ansible_facts.system == 'Linux' }}"
+    fleet_mac: "{{ ansible_facts.system == 'Darwin' }}"
+    fleet_owner: "{{ 'worker' if fleet.worker else ansible_facts.user_id }}"
+    fleet_package_state: "{{ 'latest' if fleet_upgrade | default(false) else 'present' }}"
+  tasks:
+    - name: Skip hosts without the requested tool before connecting
+      ansible.builtin.meta: end_host
+      when: fleet.skip
+    - name: Detect platform and user
+      ansible.builtin.setup:
+    - name: Validate platform, identity and access
+      ansible.builtin.import_tasks: tasks/preflight.yml
+    - name: Install selected tools and seed their settings
+      ansible.builtin.import_tasks: tasks/install.yml
+      when: not fleet_diagnose | default(false) and not fleet_preferences_only | default(false)
+    - name: Check installed tools
+      ansible.builtin.import_tasks: tasks/verify.yml
+      when: not ansible_check_mode and not fleet_preferences_only | default(false)
+    - name: Inspect, adopt or synchronize managed preferences
+      ansible.builtin.import_tasks: tasks/preferences.yml
+      when:
+        - not fleet_diagnose | default(false)
+        - >-
+          fleet_revision is defined or
+          (fleet_local_machine | default(false) and
+          (fleet_adopt | default(false) or fleet_read_only | default(false)))

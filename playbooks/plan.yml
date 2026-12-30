@@ -1,0 +1,48 @@
+---
+- name: Resolve declared configuration without contacting targets
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Require an explicit target and a single inventory
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - ansible_limit not in ['all', '*']
+          - ansible_inventory_sources | length == 1
+          - inventory_hostname is match('^[a-z][a-z0-9-]{0,62}$')
+    - name: Select approved roles in dependency order
+      ansible.builtin.set_fact:
+        fleet: >-
+          {{ group_names | fleet_selection(
+            dict(base=base_roles, profile=profile_roles | default([]),
+                 scope=scope_roles | default([]), host=extra_roles | default([])),
+            disabled_roles | default([]), allowed_roles | default(none),
+            fleet_tool | default(none), fleet_desktop_casks | default(none),
+            fleet_working_catalog | default(none) if fleet_revision is not defined else none,
+            config_only_roles | default(none) if fleet_local_machine | default(false) else none) }}
+    - name: Check scope and connection type
+      ansible.builtin.assert:
+        that:
+          - fleet.scope == fleet_requested_scope | default(fleet.scope)
+          - >-
+            (fleet_local_machine | default(false)
+            and ansible_connection | default('') == 'local' and ansible_host == '127.0.0.1'
+            and ansible_play_hosts_all | length == 1 and ansible_limit == inventory_hostname)
+            or (not fleet_local_machine | default(false) and not fleet.minimal and (
+              (fleet.worker and ansible_connection | default('ssh') in ['ssh', 'smart']
+              and ansible_user | default('') == 'provision') or
+              (fleet.workstation and ansible_connection | default('ssh') in ['ssh', 'smart']
+              and ansible_user | default('') is match('^[a-z_][a-z0-9_-]*$') and ansible_user != 'root') or
+              (not fleet.remote and ansible_connection | default('') == 'local')))
+    - name: Validate local packages before any administrative bootstrap
+      ansible.builtin.set_fact:
+        fleet_local_plan: "{{ fleet | fleet_platform_plan(fleet_local_system) }}"
+      when: fleet_local_machine | default(false)
+    - name: Reject explicitly requested packages excluded by the profile
+      ansible.builtin.assert:
+        that: fleet_requested_packages | difference(fleet.roles) | length == 0
+      when: fleet_requested_packages is defined and fleet.tool is none
+    - name: Show role sources and exclusions (OS and identity checks require a connection)
+      ansible.builtin.debug:
+        var: fleet

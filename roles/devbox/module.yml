@@ -1,0 +1,4 @@
+---
+worker: true
+tasks: true
+command: devbox

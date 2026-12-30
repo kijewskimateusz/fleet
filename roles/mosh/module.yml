@@ -1,0 +1,6 @@
+---
+worker: true
+apt: mosh
+brew: mosh
+command: mosh
+worker_command: mosh-server

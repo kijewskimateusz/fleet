@@ -1,0 +1,5 @@
+---
+worker: true
+apt: direnv
+brew: direnv
+command: direnv

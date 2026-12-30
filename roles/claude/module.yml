@@ -1,0 +1,5 @@
+---
+worker: true
+tasks: true
+command: claude
+agent: true

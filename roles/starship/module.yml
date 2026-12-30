@@ -1,0 +1,6 @@
+---
+worker: true
+brew: starship
+command: starship
+preferences:
+  .config/starship.toml: starship.toml

@@ -1,0 +1,57 @@
+---
+- name: Prepare shared prerequisites for a full installation
+  ansible.builtin.include_role:
+    name: common
+  when: "'common' in fleet.roles"
+
+- name: Install selected APT packages
+  ansible.builtin.apt:
+    name: "{{ fleet_install.apt }}"
+    state: "{{ fleet_package_state }}"
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+  when: fleet_install.apt | length > 0
+
+- name: Install selected Homebrew formulae
+  community.general.homebrew:
+    path: "{{ fleet_brew.stdout }}/bin"
+    name: "{{ fleet_install.brew }}"
+    state: "{{ fleet_package_state }}"
+  when: fleet_install.brew | length > 0
+
+- name: Install selected Homebrew casks
+  community.general.homebrew_cask:
+    path: "{{ fleet_brew.stdout }}/bin"
+    name: "{{ fleet_install.cask }}"
+    state: "{{ fleet_package_state }}"
+  when: fleet_install.cask | length > 0
+
+- name: Run tool-specific tasks
+  ansible.builtin.include_role:
+    name: "{{ fleet_role }}"
+  loop: "{{ fleet_install.tasks }}"
+  loop_control:
+    loop_var: fleet_role
+
+- name: Initialize only missing preferences as their owner
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"
+  block:
+    - name: Create missing directories
+      ansible.builtin.file:
+        path: "{{ fleet_home }}/{{ item.item }}"
+        state: directory
+        mode: "0700"
+      loop: "{{ fleet_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.item in fleet_install.directories and not item.stat.exists
+    - name: Seed selected preferences without overwriting existing files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.value }}"
+        dest: "{{ fleet_home }}/{{ item.key }}"
+        force: false
+        mode: "0600"
+      loop: "{{ fleet_install.preferences | dict2items }}"

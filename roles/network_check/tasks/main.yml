@@ -1,0 +1,36 @@
+---
+- name: Verify container exception is local and isolated
+  when: fleet_container_test | default(false)
+  block:
+    - name: Require a test-only marker
+      ansible.builtin.stat:
+        path: /etc/fleet-container-test
+      register: network_check_marker
+    - name: Limit container tests to the lab on loopback
+      ansible.builtin.assert:
+        that:
+          - network_check_marker.stat.exists
+          - network_check_marker.stat.uid == 0
+          - ansible_host == '127.0.0.1'
+          - fleet.scope == 'lab'
+          - ansible_facts.virtualization_type == 'docker'
+- name: Validate Tailscale identity and expected tag
+  when: not fleet_container_test | default(false)
+  block:
+    - name: Read node state without reporting peer data
+      ansible.builtin.command: tailscale status --json
+      register: network_check_status
+      check_mode: false
+      changed_when: false
+      no_log: true
+    - name: Stop if offline, unpinned or in a different scope
+      ansible.builtin.assert:
+        that:
+          - ts.BackendState == 'Running'
+          - not fleet.remote or fleet_node_id | default('') | length > 0
+          - not fleet.remote or ts.Self.ID == fleet_node_id
+          - not fleet.remote or ts.Self.DNSName.split('.')[0] == inventory_hostname
+          - not fleet.remote or fleet_tag in ts.Self.Tags | default([])
+        fail_msg: Check the Tailscale node ID, MagicDNS name and scope tag
+      vars:
+        ts: "{{ network_check_status.stdout | from_json }}"

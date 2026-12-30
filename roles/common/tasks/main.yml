@@ -1,0 +1,10 @@
+---
+- name: Prepare the Debian runtime for fetching and extracting releases
+  become: true
+  ansible.builtin.apt:
+    name: [ca-certificates, tar, gzip, curl]
+    state: "{{ fleet_package_state }}"
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+  when: fleet_linux

@@ -1,0 +1,3 @@
+---
+extra_roles: [zsh, tmux, git]
+disabled_roles: [devbox]

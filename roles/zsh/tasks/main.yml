@@ -1,0 +1,10 @@
+---
+- name: Silence the macOS login banner
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ fleet_home }}/.hushlogin"
+    force: false
+    mode: "0600"
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"
+  when: fleet_mac

@@ -1,0 +1,33 @@
+---
+- name: Verify login PATH and tools without starting an agent
+  become: "{{ fleet.worker }}"
+  become_user: "{{ fleet_owner }}"
+  block:
+    - name: Check noninteractive command lookup for each selected tool
+      ansible.builtin.command:
+        argv: [/bin/sh, "-lc", 'command -v "$1"', fleet, "{{ item }}"]
+      loop: "{{ fleet_install.commands }}"
+      changed_when: false
+    - name: Verify installed Mac applications
+      ansible.builtin.stat:
+        path: "/Applications/{{ item }}"
+        follow: true
+        get_checksum: false
+      register: fleet_mac_app
+      failed_when: not fleet_mac_app.stat.isdir | default(false)
+      loop: "{{ fleet_install.apps }}"
+    - name: Check Codex authentication locally without printing credentials
+      ansible.builtin.command: /bin/sh -lc 'codex login status'
+      register: fleet_codex_auth
+      changed_when: false
+      failed_when: false
+      no_log: true
+      when: "'codex' in fleet.agents and fleet_diagnose | default(false)"
+    - name: Report missing provider login separately
+      ansible.builtin.debug:
+        msg: "Codex authentication pending or unavailable for worker."
+      when: fleet_codex_auth.rc | default(0) != 0
+    - name: Report the separate authentication step without reading credentials
+      ansible.builtin.debug:
+        msg: "CLI ready. Verify provider sign-in and project access as worker in T3 via SSH."
+      when: fleet.worker and fleet.agents | length > 0

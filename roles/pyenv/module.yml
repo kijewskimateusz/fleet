@@ -1,0 +1,4 @@
+---
+worker: true
+brew: pyenv
+command: pyenv
