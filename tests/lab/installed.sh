@@ -21,7 +21,9 @@ admin() { docker exec -u vmadmin -w / -e GIT_ALLOW_PROTOCOL=file "$box" "$@"; }
 cli() { admin /home/vmadmin/.local/bin/fleet "$@"; }
 docker cp "$FLEET_HOME/bundles/fleet.sh" "$box:/tmp/install.sh"
 docker exec "$box" chown vmadmin:vmadmin /tmp/install.sh
-admin bash /tmp/install.sh --install-only
+# A pyenv shim without uv for the active version must trigger the same
+# pinned fallback as a machine without uv.
+admin bash -ec 'mkdir -p "$HOME/shims"; printf "#!/bin/sh\nexit 127\n" > "$HOME/shims/uv"; chmod +x "$HOME/shims/uv"; PATH="$HOME/shims:$PATH" bash /tmp/install.sh --install-only'
 admin rm /tmp/install.sh
 cli --version | grep -q "$old"
 cli init --profile minimal --scope lab --name vm-01 --with tmux --non-interactive --no-apply

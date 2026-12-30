@@ -7,7 +7,7 @@ if [[ (${1:-} == local || ${1:-} == self-install) && ! -x .venv/bin/ansible-play
     exec /bin/bash bootstrap/runtime.sh "$@"
 fi
 if [[ ${1:-} == setup ]]; then
-    command -v uv >/dev/null || { echo "Install uv first (brew install uv)" >&2; exit 1; }
+    uv --version >/dev/null 2>&1 || { echo "Install uv first (brew install uv)" >&2; exit 1; }
     uv venv --allow-existing --python 3.14 .venv
     uv pip sync --python .venv/bin/python --require-hashes requirements-controller.lock
     exec .venv/bin/ansible-galaxy collection list community.general

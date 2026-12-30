@@ -5,7 +5,8 @@ umask 077
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-if ! command -v uv >/dev/null; then
+# A pyenv shim can be on PATH while the active interpreter lacks uv.
+if ! uv --version >/dev/null 2>&1; then
     case "$(uname -sm)" in
         'Linux x86_64') target=x86_64-unknown-linux-gnu; digest=5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9 ;;
         'Linux aarch64') target=aarch64-unknown-linux-gnu; digest=8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef ;;
