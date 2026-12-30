@@ -1,0 +1,3 @@
+interface:
+  display_name: "Fleet CLI"
+  short_description: "Profile, narzędzia i synchronizacja maszyn we Fleet"
