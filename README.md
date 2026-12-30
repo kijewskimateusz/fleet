@@ -4,7 +4,7 @@ Fleet instaluje narzędzia i utrzymuje ich konfigurację na komputerach Mac oraz
 
 ## Instalacja CLI
 
-Na Macu z Apple Silicon i Homebrew albo na Linuksie uruchom w terminalu poniższe polecenia. Opcja `--install-only` instaluje samo CLI. Pominięcie jej uruchamia kreator wyboru profilu. Do pobrania instalatora wystarczą Bash, curl i certyfikaty CA. Synchronizacja wymaga Git.
+Na Macu z Apple Silicon i Homebrew oraz na Linuksie użyj tego samego instalatora. O tym, które narzędzia trafią na maszynę, decydują profil i wybrane dodatki. Opcja `--install-only` instaluje samo CLI. Pominięcie jej uruchamia kreator wyboru profilu. Do pobrania instalatora wystarczą Bash, curl i certyfikaty CA. Synchronizacja wymaga Git.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kijewskimateusz/fleet/fleet-cli/install.sh | bash -s -- --install-only
@@ -14,7 +14,9 @@ fleet profiles
 fleet init
 ```
 
-[Instalator workera](#instalacja-na-samym-workerze) zawiera tylko narzędzia do pracy bez interfejsu graficznego. Oba instalatory mają zapisany identyfikator rewizji źródłowej i publiczny adres Git. Nie wymagają konta GitHub. Przed uruchomieniem na maszynie klienta sprawdź pochodzenie skryptu. Aby przypiąć konkretną wersję, zastąp nazwę gałęzi w adresie pełnym SHA commitu instalatora.
+Na [workerze](#instalacja-na-samym-workerze) możesz od razu podać `--profile worker`. Przy pierwszej konfiguracji domyślny profil to `worker` na Linuksie i `workstation` na macOS.
+
+Publiczny instalator zawiera identyfikator rewizji źródłowej i adres Git. Nie wymaga konta GitHub. Przed uruchomieniem na maszynie klienta sprawdź pochodzenie skryptu. Aby przypiąć konkretną wersję, zastąp nazwę gałęzi w adresie pełnym SHA commitu instalatora.
 
 ### Praca nad katalogiem narzędzi
 
@@ -83,7 +85,9 @@ fleet upgrade
 | `fleet update` | Aktualizacja pakietów wybranych przez profil, w tym narzędzi z wersjami przypiętymi w rolach |
 | `fleet upgrade` | Aktualizacja samego Fleet. Poprzednia wersja pozostaje aktywna do przygotowania nowej. Profil jest przechowywany niezależnie |
 
-`sync` i `update` domyślnie wymagają dostępu do źródła. Na maszynę klienta bez dostępu do Git przekaż plik zbudowany z opublikowanego SHA. Po ponownym uruchomieniu `bash fleet-worker.sh --install-only` możesz użyć `fleet update --installed` oraz `fleet sync --installed`. To jawny wybór dostarczonej rewizji, bez pobierania repozytorium. Menedżery pakietów nadal mogą wymagać sieci. Podgląd roboczy nie jest źródłem synchronizacji.
+Jeśli używasz starszego CLI przeznaczonego tylko dla workerów, uruchom `fleet upgrade`. Po aktualizacji `fleet profiles` pokaże wszystkie cztery profile. Bieżący profil `worker`, dodatki i ustawienia maszyny pozostaną bez zmian.
+
+`sync` i `update` domyślnie wymagają dostępu do źródła. Na maszynę klienta bez dostępu do Git przekaż plik zbudowany z opublikowanego SHA. Po ponownym uruchomieniu `bash fleet.sh --install-only` możesz użyć `fleet update --installed` oraz `fleet sync --installed`. To jawny wybór dostarczonej rewizji, bez pobierania repozytorium. Menedżery pakietów nadal mogą wymagać sieci. Podgląd roboczy nie jest źródłem synchronizacji.
 
 ## Moduły narzędzi
 
@@ -132,7 +136,7 @@ git -C "$(fleet repo)" status --short -- catalog.yml
 
 Edytowanie definicji nie uruchamia instalacji, nie dodaje pliku do indeksu i nie wykonuje commitu ani pushu. `fleet init`, `fleet tools` i `fleet plan` widzą nowy katalog od razu. Przy skonfigurowanym `fleet source` polecenia `fleet install` i `fleet apply` pobierają wersję wypchniętą na `origin/master`. Zmianę dostępną na innych maszynach można wtedy zastosować przez `fleet apply` lub `fleet install NAZWA`. Lokalny wybór zestawów, inventory i dane logowania pozostają na maszynie.
 
-Na maszynie bez kopii Git instalator dostarcza katalog tylko do odczytu. Do korzystania z jego aplikacji i zestawów nie potrzeba repozytorium. `fleet upgrade` odświeża tę kopię ze źródła Git. Instalator workera zawiera wyłącznie zestawy, których wszystkie moduły są dopuszczone na workerach. Do edycji użyj pełnego CLI i wskaż lokalną kopię przez `fleet repo ŚCIEŻKA`. Polecenie `fleet repo --detach` odłącza ją bez usuwania plików. Powiązanie katalogu i adres zaufanego źródła wdrożeń (`fleet source`) są niezależne.
+Na maszynie bez kopii Git instalator dostarcza katalog tylko do odczytu. Do korzystania z jego aplikacji i zestawów nie potrzeba repozytorium. `fleet upgrade` odświeża tę kopię ze źródła Git. Profil `worker` pozwala wybrać tylko zestawy, których wszystkie moduły są dopuszczone na workerach. Do edycji wskaż lokalną kopię przez `fleet repo ŚCIEŻKA`. Polecenie `fleet repo --detach` odłącza ją bez usuwania plików. Powiązanie katalogu i adres zaufanego źródła wdrożeń (`fleet source`) są niezależne.
 
 Jeśli poprzednia wersja utworzyła `~/.local/share/fleet/local/catalog.yml`, przejrzyj go i przenieś wybrane wpisy do repozytorium. Fleet pozostawia stary plik na dysku i pomija go przy odczycie.
 
@@ -152,7 +156,7 @@ fleet bundles list
 fleet bundles show office
 ```
 
-Wariant `--cask` obsługuje aplikacje graficzne, a `--brew` formuły. Jeśli pominiesz nazwę pakietu po fladze, Fleet użyje podanej nazwy aplikacji. Zestaw składa się z nazw narzędzi Fleet, np. `teams` wskazuje `microsoft-teams`, a `chrome` wskazuje `google-chrome`. Nie można zagnieżdżać zestawów. Każda nazwa może oznaczać tylko jedno narzędzie lub jeden zestaw. Definicje z `apps add` są przeznaczone dla macOS z pełnym CLI.
+Wariant `--cask` obsługuje aplikacje graficzne, a `--brew` formuły. Jeśli pominiesz nazwę pakietu po fladze, Fleet użyje podanej nazwy aplikacji. Zestaw składa się z nazw narzędzi Fleet, np. `teams` wskazuje `microsoft-teams`, a `chrome` wskazuje `google-chrome`. Nie można zagnieżdżać zestawów. Każda nazwa może oznaczać tylko jedno narzędzie lub jeden zestaw. Definicje z `apps add` są przeznaczone dla macOS poza profilem `worker`.
 
 Tworzenie i edytowanie katalogu nie uruchamia instalacji. Na nowym Macu wybierz profil przed `install`. Jeśli masz już profil, pomiń pierwszy wiersz.
 
@@ -187,8 +191,8 @@ bundles:
 ### Dodawanie modułu z własnymi ustawieniami
 
 1. Utwórz `roles/NAZWA/module.yml`. Wskaż nazwę pakietu w `apt`, `brew` albo `cask`. Opcjonalne `command` lub `app` pozwala sprawdzić wynik instalacji. Dla instalacji niestandardowej ustaw `tasks: true` i dodaj `tasks/main.yml`.
-2. W sekcji `preferences` przypisz ścieżce względem katalogu domowego nazwę pliku z `files/`. Dla komputerów Mac z profilem biurkowym moduł może mieć dodatkową mapę ścieżek w `desktop.yml`. Zastępuje ona wpisy o tym samym celu. Przykład zawiera [moduł Zsh](roles/zsh/desktop.yml). Pliki przeznaczone wyłącznie na pulpit są pomijane przy budowaniu paczki workera. Nowy cel synchronizacji dodaj też do listy dozwolonych ścieżek w [module Ansible](playbooks/library/fleet_preferences.py). Sekrety i stan aplikacji zostaw lokalnie.
-3. Tylko moduły jawnie oznaczone `worker: true` trafiają do instalatora headless. Nie dodawaj tego ustawienia do aplikacji graficznych. Uruchom `./tests/check.sh` oraz `./fleet installer --local`.
+2. W sekcji `preferences` przypisz ścieżce względem katalogu domowego nazwę pliku z `files/`. Dla komputerów Mac z profilem biurkowym moduł może mieć dodatkową mapę ścieżek w `desktop.yml`. Zastępuje ona wpisy o tym samym celu. Przykład zawiera [moduł Zsh](roles/zsh/desktop.yml). Profil `worker` pomija ustawienia z `desktop.yml`, również na macOS. Nowy cel synchronizacji dodaj też do listy dozwolonych ścieżek w [module Ansible](playbooks/library/fleet_preferences.py). Sekrety i stan aplikacji zostaw lokalnie.
+3. Profil `worker` dopuszcza tylko moduły jawnie oznaczone `worker: true`. Nie dodawaj tego ustawienia do aplikacji graficznych. Uruchom `./tests/check.sh` oraz `./fleet installer --local`.
 
 ## Zmiany lokalne i synchronizacja
 
@@ -220,48 +224,46 @@ Po wdrożeniu w katalogu domowym właściciela ustawień powstaje `.fleet-prefer
 - `local changes` lub `conflict` oznacza lokalną edycję. `unmanaged` oznacza inny plik bez znanej wersji bazowej, a `missing` brak pliku. W tych przypadkach Fleet pomija zapis na tym hoście i zwraca błąd. Zachowaj lokalną wersję poza zarządzaną ścieżką, porównaj ją z repozytorium i uzgodnij treść przed kolejnym przebiegiem. Do utworzenia brakujących plików służy `apply`.
 - Wycofanie zmiany dla floty wymaga opublikowania poprawki lub commitu odwracającego zmianę na `master`, a potem ponownego `sync`. Kolejny przebieg obejmie także maszyny, które były offline.
 
+## Publikacja instalatora
+
+Po wypchnięciu i przetestowaniu zmian na `master` administrator może opublikować instalator. Skrypt buduje paczkę z `origin/master` i zapisuje wyłącznie wygenerowany plik `install.sh` na gałęzi `fleet-cli`. Publikacja wymaga GitHub CLI i prawa zapisu do publicznego repozytorium Fleet.
+
+```bash
+./scripts/publish-installer.sh --dry-run
+./scripts/publish-installer.sh
+```
+
 ## Instalacja na samym workerze
 
 ### Pobieranie przez curl
 
-Otwórz terminal na maszynie lub połącz się przez interaktywne SSH. Kreator pyta o nazwę hosta i wybór narzędzi. Tailscale pozostaje opcjonalny.
+Otwórz terminal na maszynie lub połącz się przez interaktywne SSH. W skryptach wdrożeniowych używaj adresu poniżej i podawaj `--profile worker` także na Macu mini. Kreator pyta o nazwę hosta i wybór narzędzi. Tailscale pozostaje opcjonalny.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kijewskimateusz/fleet/fleet-installer/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kijewskimateusz/fleet/fleet-cli/install.sh | bash -s -- --profile worker
 ```
 
 Aby wyświetlić plan bez instalowania pakietów lub zapisywania profilu, użyj poniższego polecenia.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kijewskimateusz/fleet/fleet-installer/install.sh \
-  | bash -s -- vm-01 --scope lab --with shell --non-interactive --plan
-```
-
-### Publikacja instalatorów
-
-Po wypchnięciu i przetestowaniu zmian na `master` administrator może odtworzyć obie wersje. Skrypt wymaga dostępu do GitHub CLI i prawa zapisu do publicznego repozytorium Fleet. Każda gałąź dystrybucyjna zawiera wyłącznie wygenerowany plik `install.sh`. Zmiany w katalogu roboczym i lokalne commity nie trafiają do paczek.
-
-```bash
-./scripts/publish-installer.sh --dry-run
-./scripts/publish-installer.sh --full --dry-run
-./scripts/publish-installer.sh          # fleet-installer
-./scripts/publish-installer.sh --full   # fleet-cli
+curl -fsSL https://raw.githubusercontent.com/kijewskimateusz/fleet/fleet-cli/install.sh \
+  | bash -s -- vm-01 --profile worker --scope lab --with shell --non-interactive --plan
 ```
 
 ### Z pliku lub lokalnej kopii kodu
 
-Do jednorazowego przygotowania instalatora uruchom na MacBooku `./fleet setup` (jeśli brakuje środowiska) i `./fleet installer`. Powstanie plik `~/.local/share/fleet/bundles/fleet-worker.sh`. Jeden plik obsługuje wiele maszyn. Zawiera kod potrzebny do profilu `worker`, bez historii Git, prywatnego inventory, plików klientów i kluczy. Po aktualizacji ról wygeneruj go ponownie. Przekaż plik zaufanym kanałem i przed uruchomieniem porównaj jego sumę SHA-256 z wynikiem `./fleet installer`.
+Aby przygotować instalator z repozytorium, uruchom `./fleet setup` (jeśli brakuje środowiska) i `./fleet installer`. Powstanie plik `~/.local/share/fleet/bundles/fleet.sh`. Plik zawiera wszystkie profile, moduły i ich deklarowane konfiguracje, bez historii Git, prywatnego inventory, plików klientów i kluczy. Po aktualizacji ról wygeneruj go ponownie. Przekaż plik zaufanym kanałem i przed uruchomieniem porównaj jego sumę SHA-256 z wynikiem `./fleet installer`.
 
 Do testów przed pushem użyj `./fleet installer --local` lub `./fleet bundle lab-01 --scope lab --local`. Te pliki trafiają wyłącznie do `~/.local/share/fleet/previews/`. Nie są wykorzystywane przez skrypt publikacji. Testowe uruchomienie `./fleet local` z katalogu roboczego nie oznacza hosta jako zsynchronizowanego.
 
-**Z terminala VM** uruchom `bash fleet-worker.sh` w katalogu, do którego skopiowano plik. Jeśli masz już zaufaną kopię kodu na maszynie, odpowiednikiem jest `./fleet local`.
+**Z terminala VM** uruchom `bash fleet.sh --profile worker` w katalogu, do którego skopiowano plik. Jeśli masz już zaufaną kopię kodu na maszynie, odpowiednikiem jest `./fleet local`.
 
 **Przez istniejące SSH** użyj swojego konta administracyjnego na maszynie. Poniżej `admin@vm` oznacza dotychczasowe dane połączenia. Na macOS do sprawdzenia sumy użyj `shasum -a 256`.
 
 ```bash
-scp ~/.local/share/fleet/bundles/fleet-worker.sh admin@vm:
-ssh admin@vm 'sha256sum ~/fleet-worker.sh'
-ssh -t admin@vm 'bash ~/fleet-worker.sh'
+scp ~/.local/share/fleet/bundles/fleet.sh admin@vm:
+ssh admin@vm 'sha256sum ~/fleet.sh'
+ssh -t admin@vm 'bash ~/fleet.sh --profile worker'
 ```
 
 Kreator pyta o zakres, nazwę maszyny, dodatkowe role, wyłączenia i Tailscale. Po zatwierdzeniu planu Ansible działa na tym samym hoście z połączeniem `local`. Nie wymaga drugiego połączenia SSH. Domyślna odpowiedź na pytanie o Tailscale zachowuje obecną konfigurację sieci. Narzędzia są dostępne dla konta `worker`. Wejdź na nie przez `sudo -iu worker`, skonfiguruj Git i zaloguj dostawcę. Samo utworzenie konta nie nadaje mu zdalnego dostępu SSH.
@@ -269,8 +271,8 @@ Kreator pyta o zakres, nazwę maszyny, dodatkowe role, wyłączenia i Tailscale.
 **Bez pytań** można najpierw obejrzeć plan, potem go wykonać. Na kolejnym uruchomieniu z tego samego konta wystarczy ostatnie polecenie.
 
 ```bash
-bash fleet-worker.sh vm-01 --scope client_a --with shell,databricks --non-interactive --plan
-bash fleet-worker.sh vm-01 --scope client_a --with shell,databricks --non-interactive
+bash fleet.sh vm-01 --profile worker --scope client_a --with shell,databricks --non-interactive --plan
+bash fleet.sh vm-01 --profile worker --scope client_a --with shell,databricks --non-interactive
 fleet apply
 ```
 
@@ -362,6 +364,6 @@ fleet status
 
 - `./tests/check.sh` sprawdza kreator, reguły profili, migrację, składnię i lint.
 - `./tests/lab/offline.sh` testuje rejestrację z atrapą Tailscale w kontenerze bez sieci.
-- `./tests/lab/local.sh` buduje instalator z lokalnego repozytorium testowego, kopiuje go przez SCP, przeprowadza kreator po SSH i sprawdza działanie polecenia `fleet` po usunięciu instalatora.
-- `./tests/lab/installed.sh` sprawdza pełną dystrybucję, profil minimalny, trwałą instalację dodatkowych narzędzi, synchronizację, aktualizacje i awarię połączenia z lokalnym serwerem Git.
+- `./tests/lab/local.sh` buduje instalator z lokalnego repozytorium testowego, kopiuje go przez SCP, sprawdza podgląd i przeprowadza kreator profilu `worker` po SSH i sprawdza działanie polecenia `fleet` po usunięciu instalatora.
+- `./tests/lab/installed.sh` sprawdza instalację samego CLI, profil `minimal`, trwałą instalację dodatkowych narzędzi, synchronizację, aktualizacje i awarię połączenia z lokalnym serwerem Git.
 - `./tests/lab/run.sh debian` i `./tests/lab/run.sh ubuntu` używają lokalnego Dockera, sieci do pobrania pakietów, SSH na loopback i tymczasowych kluczy. Sprawdzają SFTP, Mosh, CLI, restart, idempotencję, naprawę pliku oraz blokadę nieznanego dowiązania. Zmiany do synchronizacji są wypychane tylko do tymczasowego repozytorium na tym samym dysku.

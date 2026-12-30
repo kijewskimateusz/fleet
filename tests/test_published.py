@@ -7,8 +7,10 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from playbooks.library.fleet_preferences import STATE, reconcile
+from scripts import fleet
 from scripts.published import PUBLIC_ORIGIN, snapshot
 from tests.fixture import environment, git, setup_remote
 
@@ -36,7 +38,7 @@ class Published(unittest.TestCase):
         return result.stdout
 
     def artifact(self, folder="bundles"):
-        script = (self.work / "state" / folder / "fleet-worker.sh").read_bytes()
+        script = (self.work / "state" / folder / "fleet.sh").read_bytes()
         payload = script.split(b"<<'__FLEET_ARCHIVE__'", 1)[1].split(b"\n", 1)[1]
         with tarfile.open(
             fileobj=io.BytesIO(
@@ -44,6 +46,17 @@ class Published(unittest.TestCase):
             )
         ) as tar:
             return {f.name: tar.extractfile(f).read() for f in tar}
+
+    def test_legacy_worker_upgrade_gets_the_same_installer(self):
+        # A previous worker CLI invokes the fetched builder with full=False.
+        with patch.object(fleet, "ROOT", self.src), patch.object(
+            fleet, "HOME", self.work / "state"
+        ), fleet.lock():
+            artifact = fleet.installer(self.base, full=False)
+        legacy = artifact.read_bytes()
+        self.assertIn("playbooks/group_vars/controllers.yml", self.artifact())
+        self.cli("installer")
+        self.assertEqual(legacy, (self.work / "state/bundles/fleet.sh").read_bytes())
 
     def test_only_a_push_to_master_changes_the_release(self):
         original = self.file.read_bytes()
@@ -109,7 +122,7 @@ class Published(unittest.TestCase):
 
     def test_publisher_dry_run_ignores_local_edits_and_never_pushes(self):
         self.cli("installer")
-        artifact = self.work / "state/bundles/fleet-worker.sh"
+        artifact = self.work / "state/bundles/fleet.sh"
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
         self.file.write_text("pending")
         refs = git(self.work, "ls-remote", "origin")

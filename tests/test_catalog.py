@@ -282,7 +282,7 @@ class CatalogCommands(unittest.TestCase):
         self.assertIn('"fzf"', self.cli("sync", "--tool", "work"))
         self.assertNotIn('"fzf"', self.cli("sync", "--installed", "--tool", "work"))
 
-    def test_release_contains_only_pushed_and_compatible_definitions(self):
+    def test_release_contains_the_complete_published_catalog(self):
         self.catalog.write_text(
             yaml.safe_dump(
                 {
@@ -295,27 +295,22 @@ class CatalogCommands(unittest.TestCase):
         git(self.work, "commit", "-m", "Declare two bundles")
         git(self.work, "push", "origin", "master")
         self.cli("bundles", "add", "office", "notion")
-        for full in [True, False]:
-            self.cli("installer", *(["--full"] if full else []))
-            artifact = (
-                self.work
-                / "state/bundles"
-                / ("fleet.sh" if full else "fleet-worker.sh")
+        self.cli("installer")
+        artifact = self.work / "state/bundles/fleet.sh"
+        payload = (
+            artifact.read_bytes()
+            .split(b"<<'__FLEET_ARCHIVE__'", 1)[1]
+            .split(b"\n", 1)[1]
+        )
+        with tarfile.open(
+            fileobj=io.BytesIO(
+                base64.b64decode(payload.split(b"\n__FLEET_ARCHIVE__")[0])
             )
-            payload = (
-                artifact.read_bytes()
-                .split(b"<<'__FLEET_ARCHIVE__'", 1)[1]
-                .split(b"\n", 1)[1]
-            )
-            with tarfile.open(
-                fileobj=io.BytesIO(
-                    base64.b64decode(payload.split(b"\n__FLEET_ARCHIVE__")[0])
-                )
-            ) as tar:
-                book = yaml.safe_load(tar.extractfile("catalog.yml").read())
-            self.assertEqual(book["bundles"]["terminal"], ["tmux", "fzf"])
-            self.assertEqual(book["apps"], OFFICE["apps"] if full else {})
-            self.assertEqual(
-                book["bundles"].get("office"),
-                OFFICE["bundles"]["office"] if full else None,
-            )
+        ) as tar:
+            book = yaml.safe_load(tar.extractfile("catalog.yml").read())
+        self.assertEqual(book["bundles"]["terminal"], ["tmux", "fzf"])
+        self.assertEqual(book["apps"], OFFICE["apps"])
+        self.assertEqual(book["bundles"]["office"], OFFICE["bundles"]["office"])
+        tools, bundles = fleet.available("worker", book)
+        self.assertNotIn("zoom", tools)
+        self.assertEqual(bundles, {"terminal": ["tmux", "fzf"]})

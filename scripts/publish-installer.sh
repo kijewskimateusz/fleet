@@ -3,14 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=kijewskimateusz/fleet
-branch=fleet-installer
-file_name=fleet-worker.sh
+branch=fleet-cli
 dry_run=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --full) branch=fleet-cli; file_name=fleet.sh ;;
         --dry-run) dry_run=true ;;
-        *) echo "Usage: $0 [--full] [--dry-run]" >&2; exit 2 ;;
+        *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
     esac
     shift
 done
@@ -31,12 +29,8 @@ fi
 export FLEET_HOME
 FLEET_HOME=$(mktemp -d)
 trap 'rm -rf "$FLEET_HOME"' EXIT
-if [[ $branch == fleet-cli ]]; then
-    ./fleet installer --full
-else
-    ./fleet installer
-fi
-file="$FLEET_HOME/bundles/$file_name"
+./fleet installer
+file="$FLEET_HOME/bundles/fleet.sh"
 bash -n "$file"
 if "$dry_run"; then
     echo "Dry run complete. Nothing published."

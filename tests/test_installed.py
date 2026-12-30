@@ -58,8 +58,9 @@ class Machine(unittest.TestCase):
 
     def test_failed_or_simulated_install_does_not_change_choices(self):
         args = ("install", "fzf", "bat")
-        with patch.object(fleet, "HOME", self.home), patch.object(
-            fleet, "INSTALLED", False
+        with (
+            patch.object(fleet, "HOME", self.home),
+            patch.object(fleet, "INSTALLED", False),
         ):
             fleet.write(
                 self.state,
@@ -86,8 +87,9 @@ class Machine(unittest.TestCase):
                     None,
                     subprocess.CalledProcessError(1, "ansible-playbook"),
                 ]
-                with patch("sys.argv", ["fleet", *args]), self.assertRaises(
-                    subprocess.CalledProcessError
+                with (
+                    patch("sys.argv", ["fleet", *args]),
+                    self.assertRaises(subprocess.CalledProcessError),
                 ):
                     fleet.run(fleet.parse_args())
                 self.assertEqual(self.state.read_bytes(), before)
@@ -122,9 +124,11 @@ class Machine(unittest.TestCase):
         self.assertEqual(launcher.read_text(), "a different program")
 
     def test_explicit_install_promotes_only_the_selected_config_only_tool(self):
-        with patch.object(fleet, "HOME", self.home), patch.object(
-            fleet.platform, "system", return_value="Darwin"
-        ), patch.object(fleet, "play"):
+        with (
+            patch.object(fleet, "HOME", self.home),
+            patch.object(fleet.platform, "system", return_value="Darwin"),
+            patch.object(fleet, "play"),
+        ):
             with patch(
                 "sys.argv",
                 [
@@ -168,9 +172,34 @@ class Machine(unittest.TestCase):
             self.assertEqual(fleet.validate_origin(value), value)
 
     def test_standalone_profile_listing_and_no_auto_install_in_preview(self):
-        self.cli("installer", "--full", "--local")
+        self.cli("installer", "--local")
         self.assertTrue((self.home / "previews/fleet.sh").is_file())
         self.assertFalse((self.home / "bin/fleet").exists())
         self.assertFalse(self.state.exists())
+        profiles = self.cli("profiles")
         for key in fleet.LOCAL_PROFILES:
-            self.assertIn(key, self.cli("profiles"))
+            self.assertIn(key, profiles)
+
+    def test_setup_wizard_offers_profiles_supported_by_the_host(self):
+        for system, profiles, default in [
+            ("Linux", ("worker", "minimal"), "worker"),
+            ("Darwin", fleet.LOCAL_PROFILES, "workstation"),
+        ]:
+            with (
+                self.subTest(system=system),
+                patch.object(fleet, "HOME", self.home),
+                patch.object(fleet.platform, "system", return_value=system),
+                patch.object(fleet, "play"),
+                patch.object(fleet, "customize") as customize,
+                patch("builtins.input", return_value="") as prompt,
+                patch(
+                    "sys.argv",
+                    ["fleet", "init", "--name", "test", "--scope", "lab", "--plan"],
+                ),
+            ):
+                fleet.run(fleet.parse_args())
+                prompt.assert_called_once_with(
+                    f"Profile [{'/'.join(profiles)}] ({default}): "
+                )
+                self.assertEqual(customize.call_args.args[1], default)
+                self.assertFalse(self.state.exists())

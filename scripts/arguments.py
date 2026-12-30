@@ -79,7 +79,7 @@ def parse_args(profiles, actions, revision):
         "source", help="Set the trusted deployment repository"
     ).add_argument("url")
     commands.add_parser(
-        "self-install", help="Install the full CLI for this user"
+        "self-install", help="Install the CLI for this user"
     ).add_argument(
         "--local",
         action="store_true",
@@ -107,9 +107,6 @@ def parse_args(profiles, actions, revision):
     )
     build = commands.add_parser(
         "installer", help="Build a portable installer from origin/master"
-    )
-    build.add_argument(
-        "--full", action="store_true", help="Include all profiles and GUI modules"
     )
     build.add_argument(
         "--local",
